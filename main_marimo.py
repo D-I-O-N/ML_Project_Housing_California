@@ -2,13 +2,15 @@
 # requires-python = ">=3.13"
 # dependencies = [
 #     "marimo>=0.23.3",
+#     "matplotlib>=3.11.1",
 #     "pandas>=3.0.3",
+#     "scikit-learn>=1.9.0",
 # ]
 # ///
 
 import marimo
 
-__generated_with = "0.23.9"
+__generated_with = "0.23.16"
 app = marimo.App()
 
 
@@ -90,12 +92,107 @@ def _(HOUSING_PATH, fetch_housing_data, os):
     # Метод head() показывает первые 5 строк таблицы — это удобно, чтобы быстро посмотреть на данные.
     # Если не передать число, по умолчанию покажет 5 строк.
     housing.head()
+    return housing, pd
+
+
+@app.cell
+def _(housing):
+    housing.info()
     return
 
 
 @app.cell
-def _():
-    # 92
+def _(housing):
+    housing['ocean_proximity'].value_counts()
+    return
+
+
+@app.cell
+def _(housing):
+    housing.describe()
+    return
+
+
+@app.cell
+def _(housing):
+    import matplotlib.pyplot as plt
+    housing.hist(bins=50, figsize=(20,15))
+    plt.show() 
+    return
+
+
+@app.cell
+def _(housing, pd):
+    import numpy as np
+
+    housing['income_cat'] = pd.cut(housing['median_income'],
+    bins=[0., 1.5, 3.0, 4.5, 6., np.inf], 
+    labels=[1, 2, 3, 4, 5])
+
+    housing['income_cat'].hist()
+    return
+
+
+@app.cell
+def _(housing):
+    # ШАГ 1: Импорт инструмента
+    from sklearn.model_selection import StratifiedShuffleSplit
+    # StratifiedShuffleSplit - умное разбиение, которое сохраняет пропорции групп
+
+    # ШАГ 2: Настройка параметров разбиения
+    split = StratifiedShuffleSplit(
+        n_splits=1,          # Сколько раз создавать разбиение (1 = один раз)
+        test_size=0.2,       # Доля тестовой выборки (20%)
+        random_state=42      # Зерно для генератора случайных чисел (чтобы результат был всегда одинаковым)
+    )
+
+    # ШАГ 3: Выполнение разбиения
+    for train_index, test_index in split.split(
+        housing,              # Данные для разбиения
+        housing['income_cat'] # Признак, по которому группируем для стратификации
+    ):
+        # train_index - номера строк, которые попадут в обучающую выборку
+        # test_index - номера строк, которые попадут в тестовую выборку
+    
+        # Создаем обучающий набор: берем строки из housing по индексам train_index
+        strat_train_set = housing.loc[train_index]
+    
+        # Создаем тестовый набор: берем строки из housing по индексам test_index
+        strat_test_set = housing.loc[test_index]
+
+    # ШАГ 4: Проверка результата
+    # Считаем, сколько объектов каждой категории попало в тест
+    counts = strat_test_set['income_cat'].value_counts()
+    # Например: категория 3 - 3505 объектов, категория 2 - 3188 и т.д.
+
+    # Делим на общее количество в тестовой выборке, чтобы получить доли
+    proportions = counts / len(strat_test_set)
+    # Например: категория 3 - 35.05%, категория 2 - 31.88% и т.д.
+
+    # Выводим результат на экран
+    proportions
+    return strat_test_set, strat_train_set
+
+
+@app.cell
+def _(strat_test_set, strat_train_set):
+    # Теперь нужно удалить атрибут income_cat, 
+    # чтобы возвратить данные в первоначальное состояние
+
+    for set_ in (strat_train_set, strat_test_set):
+        set_.drop('income_cat', axis=1, inplace=True)
+    return
+
+
+@app.cell
+def _(strat_train_set):
+    housing_train= strat_train_set.copy()
+    return (housing_train,)
+
+
+@app.cell
+def _(housing_train):
+    housing_train.plot(kind='scatter', x='longitude', y='latitude')
     return
 
 
